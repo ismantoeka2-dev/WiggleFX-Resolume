@@ -25,13 +25,13 @@ if (-not (Test-Path (Join-Path $root 'vendor\ffgl\CMakeLists.txt'))) {
 Push-Location $root
 try {
     Write-Host 'Installing GLEW dependency through vcpkg manifest mode...' -ForegroundColor Cyan
-    & $vcpkgExe install --triplet x64-windows
+    & $vcpkgExe install --triplet x64-windows-static-md
     if ($LASTEXITCODE -ne 0) { throw 'vcpkg dependency installation failed.' }
 
     Write-Host 'Configuring x64 Release/Debug build...' -ForegroundColor Cyan
     cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
         -DCMAKE_TOOLCHAIN_FILE="$toolchain" `
-        -DVCPKG_TARGET_TRIPLET=x64-windows
+        -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
     if ($LASTEXITCODE -ne 0) { throw 'CMake configuration failed.' }
 
     Write-Host "Building WiggleFX ($Configuration)..." -ForegroundColor Cyan

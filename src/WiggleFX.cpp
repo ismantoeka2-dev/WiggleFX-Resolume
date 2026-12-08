@@ -14,7 +14,7 @@ static CFFGLPluginInfo PluginInfo(
     2,                               // FFGL API major
     1,                               // FFGL API minor
     1,                               // Plugin major
-    0,                               // Plugin minor
+    1,                               // Plugin minor
     FF_EFFECT,
     "Smooth random position, rotation and scale animation.",
     "Wiggle FX - Smooth Random Transform"
@@ -26,7 +26,7 @@ WiggleFX::WiggleFX()
         24.0f,  // Position Y (pixels)
         8.0f,   // Rotation (degrees)
         8.0f,   // Scale (percent, +/-)
-        2.5f,   // Frequency (noise keyframes per second)
+        0.5f,   // Frequency (noise keyframes per second)
         90.0f,  // Smoothness (0-100)
         1.0f,   // Random seed
         100.0f, // Global amount (percent)
@@ -187,11 +187,9 @@ FFResult WiggleFX::ProcessOpenGL(ProcessOpenGLStruct* pGL)
     const float height = static_cast<float>(std::max(1, static_cast<int>(currentViewport.height)));
     shader.Set("Resolution", width, height);
 
-    float elapsed = 0.0f;
-    if (hasHostTime)
-        elapsed = static_cast<float>(hostTime);
-    else
-        elapsed = std::chrono::duration<float>(std::chrono::steady_clock::now() - startTime).count();
+    // Use a monotonic clock in seconds, independent of host time units.
+    const float elapsed = std::chrono::duration<float>(
+        std::chrono::steady_clock::now() - startTime).count();
     shader.Set("Time", elapsed);
 
     shader.Set("PositionX", parameters[PositionX]);

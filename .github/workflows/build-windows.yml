@@ -1,0 +1,47 @@
+name: Build WiggleFX for Resolume Arena 7
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install vcpkg
+        shell: pwsh
+        run: |
+          $vcpkg = Join-Path $env:RUNNER_TEMP 'vcpkg'
+          git clone https://github.com/microsoft/vcpkg $vcpkg
+          & (Join-Path $vcpkg 'bootstrap-vcpkg.bat') -disableMetrics
+          if ($LASTEXITCODE -ne 0) {
+            throw 'vcpkg bootstrap failed.'
+          }
+          "VCPKG_ROOT=$vcpkg" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build plugin
+        shell: pwsh
+        run: |
+          .\bootstrap.ps1
+          .\build.ps1 -Configuration Release
+
+      - name: Package installer
+        shell: pwsh
+        run: |
+          $stage = "$env:RUNNER_TEMP\WiggleFX-Installer"
+          New-Item -ItemType Directory -Force -Path $stage
+          Copy-Item "build\dist\Release\WiggleFX.dll" $stage
+          Copy-Item "installer\*" $stage
+          Compress-Archive -Path "$stage\*" -DestinationPath WiggleFX_Installer.zip
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: WiggleFX-Installer-Windows-x64
+          path: WiggleFX_Installer.zip

@@ -1,0 +1,9 @@
+#pragma once
+
+static constexpr char kWiggleVertexShader[] = R"WGFXVERT(
+@WIGGLE_VERTEX_SHADER@
+)WGFXVERT";
+
+static constexpr char kWiggleFragmentShader[] = R"WGFXFRAG(
+@WIGGLE_FRAGMENT_SHADER@
+)WGFXFRAG";

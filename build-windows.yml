@@ -1,0 +1,73 @@
+name: Build WiggleFX for Resolume Arena 7
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install vcpkg
+        shell: pwsh
+        run: |
+          $vcpkg = Join-Path $env:RUNNER_TEMP 'vcpkg'
+          git clone https://github.com/microsoft/vcpkg $vcpkg
+          & (Join-Path $vcpkg 'bootstrap-vcpkg.bat') -disableMetrics
+          if ($LASTEXITCODE -ne 0) { throw 'vcpkg bootstrap failed.' }
+          "VCPKG_ROOT=$vcpkg" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Download FFGL SDK and build x64 DLL
+        shell: pwsh
+        run: |
+          Set-ExecutionPolicy -Scope Process Bypass
+          .\bootstrap.ps1
+          .\build.ps1 -Configuration Release
+
+      - name: Package ready-to-install plugin
+        shell: pwsh
+        run: |
+          $dll = Join-Path $env:GITHUB_WORKSPACE 'build\dist\Release\WiggleFX.dll'
+          if (-not (Test-Path $dll)) { throw "Built DLL not found: $dll" }
+          $stage = Join-Path $env:RUNNER_TEMP 'WiggleFX-Installer'
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item $dll (Join-Path $stage 'WiggleFX.dll') -Force
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'installer\Install-WiggleFX.ps1') $stage -Force
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'installer\Uninstall-WiggleFX.ps1') $stage -Force
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'installer\Install.bat') $stage -Force
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'installer\Uninstall.bat') $stage -Force
+          @'
+          WIGGLE FX - Resolume Arena 7 (Windows x64)
+
+          INSTALL:
+          1. Close Resolume Arena.
+          2. Right-click Install.bat and choose Run as administrator only if Windows asks for permission.
+          3. Start Resolume Arena again.
+          4. Find Wiggle FX in the Effects list.
+
+          UNINSTALL:
+          1. Close Resolume Arena.
+          2. Run Uninstall.bat.
+          3. Start Resolume Arena again.
+
+          Default install folder:
+          Documents\Resolume Arena\Extra Effects
+
+          This plugin is an FFGL effect. If it does not appear, check Resolume Preferences > Video > Extra Effects paths.
+          '@ | Set-Content (Join-Path $stage 'README.txt') -Encoding UTF8
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'WiggleFX_Installer.zip'
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
+
+      - name: Upload installer package
+        uses: actions/upload-artifact@v4
+        with:
+          name: WiggleFX-Installer-Windows-x64
+          path: WiggleFX_Installer.zip
+          if-no-files-found: error
+          retention-days: 14
